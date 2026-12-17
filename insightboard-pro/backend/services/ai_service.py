@@ -11,6 +11,10 @@ from services.openai_service import get_llm_model, get_openai_client
 
 logger = logging.getLogger(__name__)
 
+# Shown to users when the AI call fails; the real error goes to the server log.
+AI_UNAVAILABLE_MESSAGE = "The AI summary is unavailable right now. Please try again in a minute."
+AI_NOT_CONFIGURED_MESSAGE = "AI is not set up on this server (GROQ_API_KEY is missing)."
+
 SUMMARY_SYSTEM_PROMPT = (
     "You are a senior data analyst. "
     "Analyze this dataset profile and provide "
@@ -75,7 +79,7 @@ def _default_summary(eda_profile: dict[str, Any], error: str | None = None) -> d
     cols = summary.get("columns", "?")
     issues = list(quality.get("warnings") or [])
     if error:
-        issues.append(f"AI unavailable: {error}")
+        issues.append(error)
 
     return {
         "executive_summary": (
@@ -86,6 +90,7 @@ def _default_summary(eda_profile: dict[str, Any], error: str | None = None) -> d
         "key_findings": issues[:5] if issues else ["Review column profiles in the datasets view."],
         "data_quality_issues": issues,
         "recommended_charts": [],
+        "ai_unavailable": bool(error),
         "business_questions": [
             "What are the top values in the primary metric column?",
             "How do null rates vary across columns?",
@@ -148,7 +153,7 @@ class AIInsightService:
     ) -> dict[str, Any]:
         client = get_openai_client()
         if client is None:
-            return _default_summary(eda_profile, "OpenAI API key not configured")
+            return _default_summary(eda_profile, AI_NOT_CONFIGURED_MESSAGE)
 
         profile_json = json.dumps(eda_profile, default=str)[:120_000]
         user_prompt = SUMMARY_USER_TEMPLATE.format(eda_profile=profile_json)
@@ -169,7 +174,7 @@ class AIInsightService:
             return _normalize_summary(parsed, eda_profile)
         except Exception as exc:
             logger.exception("generate_dataset_summary failed for %s", dataset_id)
-            return _default_summary(eda_profile, str(exc)[:200])
+            return _default_summary(eda_profile, AI_UNAVAILABLE_MESSAGE)
 
     @classmethod
     async def generate_dataset_summary_stream(
@@ -179,7 +184,7 @@ class AIInsightService:
         """Returns (summary dict, raw streamed text buffer for typewriter replay)."""
         client = get_openai_client()
         if client is None:
-            summary = _default_summary(eda_profile, "LLM API key not configured (set GROQ_API_KEY)")
+            summary = _default_summary(eda_profile, AI_NOT_CONFIGURED_MESSAGE)
             return summary, summary["executive_summary"]
 
         profile_json = json.dumps(eda_profile, default=str)[:120_000]
@@ -206,7 +211,7 @@ class AIInsightService:
             return summary, buffer
         except Exception as exc:
             logger.exception("generate_dataset_summary_stream failed")
-            summary = _default_summary(eda_profile, str(exc)[:200])
+            summary = _default_summary(eda_profile, AI_UNAVAILABLE_MESSAGE)
             return summary, summary["executive_summary"]
 
     @classmethod
