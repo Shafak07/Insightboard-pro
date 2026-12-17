@@ -83,11 +83,13 @@ async def stream_dataset_summary(
             return
 
         summary, _raw = await AIInsightService.generate_dataset_summary_stream(eda)
-        await cache_set(
-            cache_key,
-            summary,
-            ttl=AIInsightService.AI_SUMMARY_CACHE_TTL,
-        )
+        # Cache only real AI summaries, so a failure is retried on the next request
+        if not summary.get("ai_unavailable"):
+            await cache_set(
+                cache_key,
+                summary,
+                ttl=AIInsightService.AI_SUMMARY_CACHE_TTL,
+            )
 
         async for chunk in _stream_text_tokens(str(summary.get("executive_summary") or "")):
             yield chunk
