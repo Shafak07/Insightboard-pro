@@ -130,7 +130,7 @@ Copy `.env.example` to `.env` in the same folder, then fill in these values:
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role key, used for file storage. Keep it private |
 | `SUPABASE_JWT_SECRET` | Legacy JWT secret, if your project uses one |
 | `SECRET_KEY` | Long random string, used to encrypt saved API headers |
-| `UPLOAD_TEMP_DIR` | A writable folder. Set a path or delete the line; uploads fail if it is left blank |
+| `UPLOAD_TEMP_DIR` | Optional. Folder for uploads waiting to be processed; defaults to the system temp folder. The API and worker must share it |
 | `GROQ_API_KEY` | Optional. Use `OPENAI_API_KEY` instead for OpenAI. Remove the placeholder if you have no Groq key |
 
 Replace the local Docker `DATABASE_URL` from the example file with your Supabase one. The migrations depend on Supabase's `auth` schema, so a plain Postgres database will not work.
