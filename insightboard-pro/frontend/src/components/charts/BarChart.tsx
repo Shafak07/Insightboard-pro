@@ -141,10 +141,13 @@ export function BarChart({
               formatter={(v: number) => formatNumber(v)}
               contentStyle={{
                 background: "hsl(var(--card))",
+                color: "hsl(var(--card-foreground))",
                 border: "1px solid hsl(var(--border))",
                 borderRadius: 8,
                 fontSize: 12,
               }}
+              labelStyle={{ color: "hsl(var(--card-foreground))" }}
+              itemStyle={{ color: "hsl(var(--card-foreground))" }}
             />
           ) : null}
           {showLegend ? <Legend /> : null}
