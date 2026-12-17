@@ -69,6 +69,11 @@ async def stream_dataset_summary(
     uid = uuid.UUID(str(current_user.id))
     cache_key = AIInsightService.summary_cache_key(str(dataset_id))
 
+    # Check ownership before reading the cache, and before the stream starts,
+    # so other users get a 404 instead of a cached summary.
+    row = await _get_dataset_for_user(dataset_id, uid, db)
+    eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
+
     async def event_generator() -> AsyncGenerator[str, None]:
         cached = await cache_get(cache_key)
         if cached and isinstance(cached, dict):
@@ -76,9 +81,6 @@ async def stream_dataset_summary(
                 yield chunk
             yield _sse({"type": "done", "summary": cached, "cached": True})
             return
-
-        row = await _get_dataset_for_user(dataset_id, uid, db)
-        eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
 
         summary, _raw = await AIInsightService.generate_dataset_summary_stream(eda)
         await cache_set(

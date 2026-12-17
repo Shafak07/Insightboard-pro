@@ -29,6 +29,7 @@ It is a full-stack project: a Next.js frontend, a FastAPI backend, Celery worker
 
 **Live data**
 - Connect a JSON REST API and refresh it every 30 seconds or more
+- Requests to private or internal network addresses are blocked, including through redirects
 - Updates pushed to the browser over WebSocket
 - Built-in Bitcoin price demo that needs no API key
 
