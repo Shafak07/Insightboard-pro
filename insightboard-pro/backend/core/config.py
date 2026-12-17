@@ -126,6 +126,13 @@ class Settings(BaseSettings):
             return ""
         return _strip_quotes(str(v))
 
+    @field_validator("upload_temp_dir", mode="before")
+    @classmethod
+    def default_blank_upload_dir(cls, v: str | None) -> str:
+        """A blank UPLOAD_TEMP_DIR (as in .env.example) means the system temp folder."""
+        value = _strip_quotes(str(v)) if v is not None else ""
+        return value or _default_upload_dir()
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors(cls, v: str | List[str]) -> str:

@@ -105,6 +105,7 @@ Desktop.ini
 # ─── Docker & local data ───────────────────────────────────────
 postgres_data/
 redis_data/
+.uploads/
 *.db
 *.sqlite
 *.sqlite3
