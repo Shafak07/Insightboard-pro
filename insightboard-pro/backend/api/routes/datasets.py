@@ -25,7 +25,6 @@ from core.database import get_db
 from models.dataset import Dataset, DatasetStatus
 from schemas.common import ApiResponse
 from schemas.dataset import (
-    ChartDataResponse,
     DatasetDetail,
     DatasetListResponse,
     DatasetSummary,
@@ -41,10 +40,10 @@ from core.cache import (
     cache_set,
     invalidate_dataset,
 )
-from services.chart_aggregation_service import AGGREGATIONS, aggregate_chart_data
+from services.chart_aggregation_service import AGGREGATIONS
 from services.dataset_data_service import (
     CHART_SAMPLE_ROWS,
-    chart_rows,
+    build_chart_payload,
     invalidate_dataset_cache,
     load_dataframe,
     paginate_dataframe,
@@ -189,7 +188,6 @@ async def get_dataset_chart_data(
 
     uid = uuid.UUID(current_user.id)
     row = await _get_ready_dataset(dataset_id, uid, db)
-    eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
 
     cache_params = {
         "dataset_id": str(dataset_id),
@@ -209,42 +207,15 @@ async def get_dataset_chart_data(
             },
         )
 
-    def _build() -> dict[str, Any]:
-        if group_by or (x_col and y_col):
-            df = load_dataframe(row.storage_path)
-            rows_data, aggregated = aggregate_chart_data(
-                df,
-                x_col=x_col,
-                y_col=y_col,
-                group_by=group_by or x_col,
-                aggregation=aggregation,
-                limit=limit,
-            )
-            source = "aggregated"
-        else:
-            rows_data, _, source = chart_rows(
-                storage_path=row.storage_path,
-                eda_profile=eda,
-                row_count=row.row_count,
-                max_rows=limit,
-            )
-            aggregated = False
-
-        correlations = (
-            eda.get("correlations") if isinstance(eda.get("correlations"), dict) else None
-        )
-        return ChartDataResponse(
-            rows=rows_data,
-            total_rows=row.row_count,
-            columns_metadata=row.columns_metadata,
-            correlations=correlations,
-            source=source,
-            aggregated=aggregated,
-            x_col=x_col,
-            y_col=y_col,
-        ).model_dump(mode="json")
-
-    data = await asyncio.to_thread(_build)
+    data = await asyncio.to_thread(
+        build_chart_payload,
+        row,
+        x_col=x_col,
+        y_col=y_col,
+        group_by=group_by,
+        aggregation=aggregation,
+        limit=limit,
+    )
     await cache_set(redis_key, data, TTL_CHART_DATA)
 
     return JSONResponse(

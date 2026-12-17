@@ -5,7 +5,11 @@ import { LayoutGrid } from "lucide-react";
 import { useMemo } from "react";
 import type { Layout } from "react-grid-layout";
 
-import type { DashboardWidget, LayoutItem } from "@/lib/dashboards";
+import type {
+  DashboardWidget,
+  LayoutItem,
+  PublicWidgetResult,
+} from "@/lib/dashboards";
 import { cn } from "@/lib/utils";
 
 import { DashboardWidgetCard } from "./DashboardWidgetCard";
@@ -25,6 +29,8 @@ export interface DashboardCanvasProps {
   onSelectWidget?: (id: string) => void;
   onEditWidget?: (id: string) => void;
   onDeleteWidget?: (id: string) => void;
+  /** Set on shared dashboards: widget data loaded without sign-in. */
+  publicWidgetData?: Record<string, PublicWidgetResult>;
   className?: string;
 }
 
@@ -38,6 +44,7 @@ export function DashboardCanvas({
   onSelectWidget,
   onEditWidget,
   onDeleteWidget,
+  publicWidgetData,
   className,
 }: DashboardCanvasProps) {
   const layouts = useMemo(
@@ -101,6 +108,8 @@ export function DashboardCanvas({
               widget={widget}
               readOnly={readOnly}
               previewMode={previewMode}
+              isPublic={Boolean(publicWidgetData)}
+              publicResult={publicWidgetData?.[widget.id]}
               selected={selectedWidgetId === widget.id}
               onSelect={() => onSelectWidget?.(widget.id)}
               onEdit={

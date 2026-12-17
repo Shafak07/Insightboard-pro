@@ -20,7 +20,7 @@ import {
   exportDataAsCSV,
 } from "@/lib/export-utils";
 import { useDatasetChartData } from "@/hooks/use-dataset-chart-data";
-import type { DashboardWidget } from "@/lib/dashboards";
+import type { DashboardWidget, PublicWidgetResult } from "@/lib/dashboards";
 import { cn } from "@/lib/utils";
 
 import { chartConfigToRenderer, widgetDatasetId } from "./widget-utils";
@@ -29,6 +29,9 @@ export interface DashboardWidgetCardProps {
   widget: DashboardWidget;
   readOnly?: boolean;
   previewMode?: boolean;
+  /** Shared dashboard: use publicResult instead of the signed-in API. */
+  isPublic?: boolean;
+  publicResult?: PublicWidgetResult;
   selected?: boolean;
   onSelect?: () => void;
   onEdit?: () => void;
@@ -44,17 +47,27 @@ export function DashboardWidgetCard({
   widget,
   readOnly = false,
   previewMode = false,
+  isPublic = false,
+  publicResult,
   selected = false,
   onSelect,
   onEdit,
   onDelete,
 }: DashboardWidgetCardProps) {
   const datasetId = widgetDatasetId(widget);
-  const { data, isLoading, error } = useDatasetChartData(
+  const query = useDatasetChartData(
     datasetId ?? "",
-    Boolean(datasetId) &&
+    !isPublic &&
+      Boolean(datasetId) &&
       (widget.type === "chart" || widget.type === "metric" || widget.type === "table")
   );
+  const data = isPublic ? publicResult?.data : query.data;
+  const isLoading = isPublic ? false : query.isLoading;
+  const error = isPublic
+    ? publicResult?.error
+      ? new Error(publicResult.error)
+      : null
+    : query.error;
 
   const showChrome = !readOnly && !previewMode;
   const renderConfig = chartConfigToRenderer(widget.chart_config);
@@ -226,7 +239,8 @@ export function DashboardWidgetCard({
                 height={Math.max(160, (widget.grid_position.h ?? 3) * 72)}
               />
             )}
-            {widget.chart_config?.show_ai_insight &&
+            {!isPublic &&
+            widget.chart_config?.show_ai_insight &&
             widget.type === "chart" &&
             renderConfig.xAxisColumn &&
             renderConfig.yAxisColumn ? (

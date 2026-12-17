@@ -142,3 +142,52 @@ def chart_rows(
     total = row_count or len(df)
     n = min(cap, len(df))
     return _rows_to_json(df.head(n)), total, "storage"
+
+
+def build_chart_payload(
+    row: Any,
+    *,
+    x_col: str | None = None,
+    y_col: str | None = None,
+    group_by: str | None = None,
+    aggregation: str = "sum",
+    limit: int = CHART_SAMPLE_ROWS,
+) -> dict[str, Any]:
+    """Chart data for a ready dataset row (used by owner and public dashboard views)."""
+    from schemas.dataset import ChartDataResponse
+    from services.chart_aggregation_service import aggregate_chart_data
+
+    eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
+    if group_by or (x_col and y_col):
+        df = load_dataframe(row.storage_path)
+        rows_data, aggregated = aggregate_chart_data(
+            df,
+            x_col=x_col,
+            y_col=y_col,
+            group_by=group_by or x_col,
+            aggregation=aggregation,
+            limit=limit,
+        )
+        source = "aggregated"
+    else:
+        rows_data, _, source = chart_rows(
+            storage_path=row.storage_path,
+            eda_profile=eda,
+            row_count=row.row_count,
+            max_rows=limit,
+        )
+        aggregated = False
+
+    correlations = (
+        eda.get("correlations") if isinstance(eda.get("correlations"), dict) else None
+    )
+    return ChartDataResponse(
+        rows=rows_data,
+        total_rows=row.row_count,
+        columns_metadata=row.columns_metadata,
+        correlations=correlations,
+        source=source,
+        aggregated=aggregated,
+        x_col=x_col,
+        y_col=y_col,
+    ).model_dump(mode="json")

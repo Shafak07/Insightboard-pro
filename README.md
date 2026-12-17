@@ -19,7 +19,7 @@ It is a full-stack project: a Next.js frontend, a FastAPI backend, Celery worker
 - Line, area, bar, scatter and heatmap charts, plus metric cards
 - Dashboard builder with draggable, resizable chart, metric, table and text widgets
 - Dashboard export to PDF or PNG
-- Share links with QR codes and embed code
+- Share links with QR codes and embed code. Visitors don't need to sign in, and only the columns each widget shows are shared
 
 **AI insights**
 - Dataset summaries with key findings, anomalies and recommended charts
@@ -186,7 +186,7 @@ npm run dev
 
 ## API overview
 
-All routes below start with `/api/v1`. Every route needs a Supabase access token as a Bearer token, except the health check, `/auth/verify` (which takes the token in the request body) and public dashboards.
+All routes below start with `/api/v1`. Every route needs a Supabase access token as a Bearer token, except the health check, `/auth/verify` (which takes the token in the request body) and the two public dashboard routes.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -203,6 +203,7 @@ All routes below start with `/api/v1`. Every route needs a Supabase access token
 | `POST` | `/dashboards/{id}/publish` | Turn public sharing on or off |
 | `POST` | `/dashboards/{id}/duplicate` | Copy a dashboard |
 | `GET` | `/dashboards/public/{slug}` | View a public dashboard |
+| `GET` | `/dashboards/public/{slug}/widgets/{widget_id}/data` | Data for one widget on a public dashboard, limited to the columns it shows |
 | `POST` | `/ai/dataset/{id}/summary` | Dataset summary (event stream) |
 | `POST` | `/ai/chart-insight` | Explain a chart |
 | `POST` | `/ai/ask` | Ask a question about a dataset |
@@ -238,7 +239,6 @@ The repository includes configuration for deploying the backend to Railway (`bac
 
 ## Known limitations
 
-- Shared dashboards do not yet load dataset charts, metrics or tables for visitors who are not signed in as the owner. Text widgets work.
 - The full Docker Compose stack does not run as is, because its Postgres container lacks SSL and the Supabase `auth` schema. Use it for Redis and follow the steps above.
 - The GitHub Actions workflow needs fixing before it can run tests or deploy.
 - Deleting an account from the settings page is not implemented.

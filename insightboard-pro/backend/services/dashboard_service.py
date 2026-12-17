@@ -106,3 +106,43 @@ def clone_dashboard_row(row: Dashboard, *, new_user_id: uuid.UUID | None = None)
         "refresh_interval": row.refresh_interval,
         "view_count": 0,
     }
+
+
+PUBLIC_TABLE_ROWS = 12
+PUBLIC_TABLE_COLUMNS = 8
+
+
+def public_widget_payload(widget: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    """Trim chart data to what a widget shows, for public (signed-out) viewers.
+
+    Charts and metrics keep only their configured columns; tables keep the rows
+    and columns the table displays. Correlations are only kept for heatmaps.
+    """
+    rows = [r for r in (data.get("rows") or []) if isinstance(r, dict)]
+    config = widget.get("chart_config") if isinstance(widget.get("chart_config"), dict) else {}
+    correlations = None
+
+    if widget.get("type") == "table":
+        columns = list(rows[0].keys())[:PUBLIC_TABLE_COLUMNS] if rows else []
+        rows = rows[:PUBLIC_TABLE_ROWS]
+    else:
+        columns = [
+            c for c in (config.get("x_col"), config.get("y_col"), config.get("group_by")) if c
+        ]
+        if config.get("chart_type") == "heatmap":
+            correlations = data.get("correlations")
+
+    keep = set(columns)
+    metadata = [
+        m
+        for m in (data.get("columns_metadata") or [])
+        if isinstance(m, dict) and m.get("column_name") in keep
+    ]
+    return {
+        "rows": [{k: v for k, v in r.items() if k in keep} for r in rows],
+        "total_rows": data.get("total_rows", 0),
+        "columns_metadata": metadata,
+        "correlations": correlations,
+        "source": data.get("source", "storage"),
+        "aggregated": False,
+    }
