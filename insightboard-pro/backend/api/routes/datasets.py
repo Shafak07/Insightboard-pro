@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import uuid
 from typing import Annotated, Any, Optional
@@ -54,6 +55,7 @@ from services.storage_service import delete_dataset_object
 from tasks.etl_tasks import process_dataset_task
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def json_rows(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -110,9 +112,23 @@ async def upload_dataset(
     db.add(ds)
     await db.commit()
 
-    process_dataset_task.delay(
-        str(dataset_id), temp_path, current_user.id, str(current_user.email)
-    )
+    try:
+        process_dataset_task.delay(
+            str(dataset_id), temp_path, current_user.id, str(current_user.email)
+        )
+    except Exception as exc:
+        logger.exception("Could not queue dataset %s for processing", dataset_id)
+        ds.status = DatasetStatus.error
+        ds.error_message = "The upload could not be queued for processing. Please try again."
+        await db.commit()
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Uploads are unavailable because the processing queue is unreachable. Please try again shortly.",
+        ) from exc
 
     return ApiResponse(
         success=True,
