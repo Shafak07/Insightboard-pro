@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { PublicDashboardView } from "@/components/dashboard/PublicDashboardView";
-import { fetchPublicDashboard } from "@/lib/dashboards";
+import { fetchPublicDashboard, fetchPublicWidgetData } from "@/lib/dashboards";
 
 type PageProps = {
   params: { slug: string };
@@ -37,6 +37,9 @@ export default async function PublicSharePage({ params, searchParams }: PageProp
   }
 
   const embed = searchParams.embed === "1";
+  const widgetData = await fetchPublicWidgetData(params.slug, dashboard.widgets);
 
-  return <PublicDashboardView dashboard={dashboard} embed={embed} />;
+  return (
+    <PublicDashboardView dashboard={dashboard} widgetData={widgetData} embed={embed} />
+  );
 }

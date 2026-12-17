@@ -3,15 +3,21 @@
 import Link from "next/link";
 
 import { DashboardCanvas } from "@/components/dashboard/DashboardCanvas";
-import type { PublicDashboard } from "@/lib/dashboards";
+import type { PublicDashboard, PublicWidgetResult } from "@/lib/dashboards";
 import { cn } from "@/lib/utils";
 
 export interface PublicDashboardViewProps {
   dashboard: PublicDashboard;
+  /** Widget data loaded on the server, keyed by widget id. */
+  widgetData: Record<string, PublicWidgetResult>;
   embed?: boolean;
 }
 
-export function PublicDashboardView({ dashboard, embed }: PublicDashboardViewProps) {
+export function PublicDashboardView({
+  dashboard,
+  widgetData,
+  embed,
+}: PublicDashboardViewProps) {
   const themeClass =
     dashboard.theme === "light" ? "light" : dashboard.theme === "dark" ? "dark" : "";
 
@@ -45,6 +51,7 @@ export function PublicDashboardView({ dashboard, embed }: PublicDashboardViewPro
           layout={dashboard.layout}
           readOnly
           previewMode
+          publicWidgetData={widgetData}
         />
       </main>
 

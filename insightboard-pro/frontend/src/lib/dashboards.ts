@@ -1,6 +1,7 @@
 import { apiClient, getApiBaseUrl } from "@/lib/api";
 import type { BuilderChartType } from "@/lib/chart-builder-store";
 import type { ColorScheme } from "@/lib/chart-utils";
+import type { DatasetChartData } from "@/lib/datasets";
 
 export type DashboardTheme = "dark" | "light" | "system";
 export type WidgetType = "chart" | "metric" | "table" | "text";
@@ -186,6 +187,45 @@ export async function fetchPublicDashboard(slug: string): Promise<PublicDashboar
   const json = (await res.json()) as ApiEnvelope<PublicDashboard>;
   if (!json.data) throw new Error("Empty response");
   return json.data;
+}
+
+/** Data for one widget on a public dashboard, or why it could not load. */
+export interface PublicWidgetResult {
+  data?: DatasetChartData;
+  error?: string;
+}
+
+/**
+ * Server-side fetch of every data widget on a public dashboard (no auth).
+ * Keyed by widget id; text widgets need no data and are skipped.
+ */
+export async function fetchPublicWidgetData(
+  slug: string,
+  widgets: DashboardWidget[]
+): Promise<Record<string, PublicWidgetResult>> {
+  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(
+    /\/$/,
+    ""
+  );
+  const dataWidgets = widgets.filter(
+    (w) => w.type !== "text" && Boolean(w.dataset_id)
+  );
+  const entries = await Promise.all(
+    dataWidgets.map(async (w): Promise<[string, PublicWidgetResult]> => {
+      try {
+        const res = await fetch(
+          `${base}/api/v1/dashboards/public/${encodeURIComponent(slug)}/widgets/${encodeURIComponent(w.id)}/data`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return [w.id, { error: "Data unavailable" }];
+        const json = (await res.json()) as ApiEnvelope<DatasetChartData>;
+        return [w.id, json.data ? { data: json.data } : { error: "Data unavailable" }];
+      } catch {
+        return [w.id, { error: "Data unavailable" }];
+      }
+    })
+  );
+  return Object.fromEntries(entries);
 }
 
 /** Browser fetch for public dashboard (share page client refresh) */

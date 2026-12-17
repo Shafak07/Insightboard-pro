@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Annotated, Any
 
@@ -14,6 +15,7 @@ from core.auth import CurrentUser, get_current_user
 from core.config import get_settings
 from core.database import get_db
 from models.dashboard import Dashboard, DashboardTheme
+from models.dataset import Dataset, DatasetStatus
 from schemas.common import ApiResponse
 from schemas.dashboard import (
     DashboardCreate,
@@ -32,10 +34,12 @@ from core.cache import (
     cache_set,
     invalidate_prefix,
 )
+from services.dataset_data_service import build_chart_payload
 from services.dashboard_service import (
     clone_dashboard_row,
     dashboard_to_detail,
     ensure_unique_slug,
+    public_widget_payload,
     sync_widgets_from_layout,
     widgets_to_layout,
 )
@@ -209,6 +213,70 @@ async def get_public_dashboard(
     )
 
 
+@router.get("/public/{slug}/widgets/{widget_id}/data")
+async def get_public_widget_data(
+    slug: str,
+    widget_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    """Data for one widget of a public dashboard, for viewers who are not signed in.
+
+    Only serves datasets owned by the dashboard's owner, trimmed to the columns
+    the widget displays.
+    """
+    key = cache_key("public_dashboard", slug, "widget", widget_id)
+    cached = await cache_get(key)
+    if cached is not None:
+        return JSONResponse(
+            content={"success": True, "data": cached},
+            headers={"Cache-Control": "max-age=60, stale-while-revalidate=30"},
+        )
+
+    not_found = HTTPException(status_code=404, detail="Widget data not found")
+    dash = (
+        await db.execute(
+            select(Dashboard).where(
+                Dashboard.public_slug == slug,
+                Dashboard.is_public.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if dash is None:
+        raise not_found
+
+    widgets = dash.widgets if isinstance(dash.widgets, list) else []
+    widget = next(
+        (w for w in widgets if isinstance(w, dict) and str(w.get("id")) == widget_id),
+        None,
+    )
+    if widget is None or widget.get("type") not in ("chart", "metric", "table"):
+        raise not_found
+    try:
+        dataset_id = uuid.UUID(str(widget.get("dataset_id")))
+    except ValueError:
+        raise not_found from None
+
+    dataset = (
+        await db.execute(
+            select(Dataset).where(
+                Dataset.id == dataset_id,
+                Dataset.user_id == dash.user_id,
+                Dataset.status == DatasetStatus.ready,
+            )
+        )
+    ).scalar_one_or_none()
+    if dataset is None or not dataset.storage_path:
+        raise not_found
+
+    data = await asyncio.to_thread(build_chart_payload, dataset)
+    payload = public_widget_payload(widget, data)
+    await cache_set(key, payload, TTL_PUBLIC_DASHBOARD)
+    return JSONResponse(
+        content={"success": True, "data": payload},
+        headers={"Cache-Control": "max-age=60, stale-while-revalidate=30"},
+    )
+
+
 @router.get("/{dashboard_id}", response_model=ApiResponse[DashboardDetail])
 async def get_dashboard(
     dashboard_id: uuid.UUID,
@@ -313,6 +381,8 @@ async def publish_dashboard(
         row.public_slug = await ensure_unique_slug(db)
     await db.commit()
     await db.refresh(row)
+    if row.public_slug:
+        await invalidate_prefix(cache_key("public_dashboard", row.public_slug))
     return ApiResponse(
         success=True,
         data=PublishDashboardResponse(
