@@ -217,11 +217,14 @@ WebSocket: `/api/v1/ws/{user_id}?token=<access_token>`
 
 ## Checks
 
+GitHub Actions runs these on every pull request and push to `main`.
+
 Frontend, from `frontend/`:
 
 ```bash
 npm run typecheck
 npm run lint
+npm run build
 ```
 
 Backend, from `backend/` with `.env` configured:
@@ -231,15 +234,25 @@ pip install pytest
 pytest tests/ -q
 ```
 
-The backend tests currently cover the health endpoints only.
+The backend tests cover the health endpoints, dataset ownership on AI summaries, blocking of internal addresses for live APIs, and public dashboard data.
 
 ## Deployment
 
 The repository includes configuration for deploying the backend to Railway (`backend/railway.toml`) and the frontend to Vercel (`frontend/vercel.json`). The Railway config starts the API only, so the Celery worker and beat need their own services. The worker also needs access to the same `UPLOAD_TEMP_DIR` as the API.
 
+After the checks pass on a push to `main`, the workflow deploys both apps. Each deploy is skipped, with a notice in the run, until you add its secrets under **Settings > Secrets and variables > Actions**:
+
+| Secret | Where to find it |
+| --- | --- |
+| `RAILWAY_TOKEN` | Railway project settings, Tokens (a project token) |
+| `RAILWAY_SERVICE_ID` | ID of the backend service in Railway |
+| `VERCEL_TOKEN` | Vercel account settings, Tokens |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | `.vercel/project.json` after running `vercel link` in `frontend/` |
+
+The Vercel deploy runs from `frontend/`, so leave the Vercel project's Root Directory setting empty.
+
 ## Known limitations
 
 - The full Docker Compose stack does not run as is, because its Postgres container lacks SSL and the Supabase `auth` schema. Use it for Redis and follow the steps above.
-- The GitHub Actions workflow needs fixing before it can run tests or deploy.
 - Deleting an account from the settings page is not implemented.
 - Uploads support CSV files only.
