@@ -1,5 +1,6 @@
 """Tests for how AI summary failures are shown and cached."""
 
+import asyncio
 import uuid
 from types import SimpleNamespace
 
@@ -27,9 +28,8 @@ def broken_llm(monkeypatch):
     monkeypatch.setattr(ai_service, "get_openai_client", lambda: client)
 
 
-@pytest.mark.asyncio
-async def test_failed_summary_hides_raw_error(broken_llm):
-    summary, _ = await AIInsightService.generate_dataset_summary_stream(EDA)
+def test_failed_summary_hides_raw_error(broken_llm):
+    summary, _ = asyncio.run(AIInsightService.generate_dataset_summary_stream(EDA))
     text = str(summary)
     assert summary["ai_unavailable"] is True
     assert AI_UNAVAILABLE_MESSAGE in summary["executive_summary"]
