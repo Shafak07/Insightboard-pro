@@ -213,7 +213,7 @@ export function DashboardWidgetCard({
 
       <div
         ref={captureRef}
-        className="min-h-0 flex-1 cursor-pointer overflow-auto bg-white p-2"
+        className="min-h-0 flex-1 cursor-pointer overflow-auto bg-white p-2 text-gray-900"
         onClick={onSelect}
         onKeyDown={(e) => e.key === "Enter" && onSelect?.()}
         role="button"
@@ -221,7 +221,7 @@ export function DashboardWidgetCard({
       >
         <p className="mb-1 text-xs font-semibold text-gray-900">{title}</p>
         {widget.type === "text" ? (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-800">
             {widget.text_content || "Empty text block"}
           </p>
         ) : !datasetId ? (
