@@ -37,6 +37,8 @@ export interface ChartRenderConfig {
 export interface ChartRendererProps {
   config: ChartRenderConfig;
   rows: Record<string, unknown>[];
+  /** Rows were already grouped on the server; do not group them again */
+  preAggregated?: boolean;
   columnsMetadata?: ColumnMeta[] | null;
   correlations?: Record<string, Record<string, number>> | null;
   height?: number;
@@ -45,6 +47,7 @@ export interface ChartRendererProps {
 function ChartRendererInner({
   config,
   rows,
+  preAggregated = false,
   columnsMetadata,
   correlations: serverCorrelations,
   height = 340,
@@ -86,7 +89,7 @@ function ChartRendererInner({
   );
 
   const chartData = useMemo(() => {
-    if (!displayRows.length || !config.xAxisColumn) return displayRows;
+    if (!displayRows.length || !config.xAxisColumn || preAggregated) return displayRows;
     if (
       config.chartType === "bar" &&
       config.groupByColumn &&
@@ -100,7 +103,7 @@ function ChartRendererInner({
       );
     }
     return displayRows;
-  }, [displayRows, config]);
+  }, [displayRows, config, preAggregated]);
 
   const correlation = useMemo(() => {
     if (

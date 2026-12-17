@@ -22,6 +22,7 @@ import {
 import { useDatasetChartData } from "@/hooks/use-dataset-chart-data";
 import type { DashboardWidget, PublicWidgetResult } from "@/lib/dashboards";
 import { cn } from "@/lib/utils";
+import { chartQueryForWidget } from "@/lib/widget-data";
 
 import { chartConfigToRenderer, widgetDatasetId } from "./widget-utils";
 
@@ -55,11 +56,13 @@ export function DashboardWidgetCard({
   onDelete,
 }: DashboardWidgetCardProps) {
   const datasetId = widgetDatasetId(widget);
+  const chartQuery = useMemo(() => chartQueryForWidget(widget), [widget]);
   const query = useDatasetChartData(
     datasetId ?? "",
     !isPublic &&
       Boolean(datasetId) &&
-      (widget.type === "chart" || widget.type === "metric" || widget.type === "table")
+      (widget.type === "chart" || widget.type === "metric" || widget.type === "table"),
+    chartQuery
   );
   const data = isPublic ? publicResult?.data : query.data;
   const isLoading = isPublic ? false : query.isLoading;
@@ -79,6 +82,11 @@ export function DashboardWidgetCard({
     const rows = data?.rows ?? [];
     const col = renderConfig.yAxisColumn || renderConfig.xAxisColumn;
     if (!col || rows.length === 0) return 0;
+    // The server already totalled every row into one value
+    if (data?.aggregated && rows.length === 1) {
+      const total = Number(rows[0][col]);
+      return Number.isFinite(total) ? total : 0;
+    }
     const agg = widget.chart_config?.aggregation || "sum";
     const nums = rows
       .map((r) => Number(r[col]))
@@ -88,7 +96,7 @@ export function DashboardWidgetCard({
     if (agg === "min") return nums.length ? Math.min(...nums) : 0;
     if (agg === "max") return nums.length ? Math.max(...nums) : 0;
     return nums.reduce((a, b) => a + b, 0);
-  }, [data?.rows, renderConfig.xAxisColumn, renderConfig.yAxisColumn, widget.chart_config?.aggregation]);
+  }, [data?.rows, data?.aggregated, renderConfig.xAxisColumn, renderConfig.yAxisColumn, widget.chart_config?.aggregation]);
 
   const title = widget.chart_config?.title || widget.type;
   const captureRef = useRef<HTMLDivElement>(null);
@@ -234,6 +242,7 @@ export function DashboardWidgetCard({
               <ChartRenderer
                 config={renderConfig}
                 rows={data?.rows ?? []}
+                preAggregated={Boolean(data?.aggregated)}
                 columnsMetadata={columns}
                 correlations={data?.correlations}
                 height={Math.max(160, (widget.grid_position.h ?? 3) * 72)}

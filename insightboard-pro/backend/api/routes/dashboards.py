@@ -36,6 +36,7 @@ from core.cache import (
 )
 from services.dataset_data_service import build_chart_payload
 from services.dashboard_service import (
+    chart_query_for_widget,
     clone_dashboard_row,
     dashboard_to_detail,
     ensure_unique_slug,
@@ -268,7 +269,7 @@ async def get_public_widget_data(
     if dataset is None or not dataset.storage_path:
         raise not_found
 
-    data = await asyncio.to_thread(build_chart_payload, dataset)
+    data = await asyncio.to_thread(build_chart_payload, dataset, **chart_query_for_widget(widget))
     payload = public_widget_payload(widget, data)
     await cache_set(key, payload, TTL_PUBLIC_DASHBOARD)
     return JSONResponse(
