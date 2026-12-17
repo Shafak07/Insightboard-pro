@@ -155,10 +155,15 @@ def build_chart_payload(
 ) -> dict[str, Any]:
     """Chart data for a ready dataset row (used by owner and public dashboard views)."""
     from schemas.dataset import ChartDataResponse
-    from services.chart_aggregation_service import aggregate_chart_data
+    from services.chart_aggregation_service import aggregate_chart_data, aggregate_total
 
     eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
-    if group_by or (x_col and y_col):
+    if y_col and not x_col and not group_by:
+        # A single total over every row, for metric cards
+        rows_data = aggregate_total(load_dataframe(row.storage_path), y_col=y_col, aggregation=aggregation)
+        aggregated = True
+        source = "aggregated"
+    elif group_by or (x_col and y_col):
         df = load_dataframe(row.storage_path)
         rows_data, aggregated = aggregate_chart_data(
             df,

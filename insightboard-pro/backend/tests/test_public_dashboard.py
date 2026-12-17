@@ -104,7 +104,7 @@ def run(monkeypatch):
 
     monkeypatch.setattr(dash_routes, "cache_get", no_cache)
     monkeypatch.setattr(dash_routes, "cache_set", store)
-    monkeypatch.setattr(dash_routes, "build_chart_payload", lambda _row: CHART_DATA)
+    monkeypatch.setattr(dash_routes, "build_chart_payload", lambda _row, **_kw: CHART_DATA)
 
     def call(results, widget_id="w1"):
         session = FakeSession(results)

@@ -108,6 +108,36 @@ def clone_dashboard_row(row: Dashboard, *, new_user_id: uuid.UUID | None = None)
     }
 
 
+# Chart types drawn from values grouped by the x column; scatter plots and
+# heatmaps need the raw rows instead.
+GROUPED_CHART_TYPES = frozenset({"bar", "line", "area"})
+
+
+def chart_query_for_widget(widget: dict[str, Any]) -> dict[str, Any]:
+    """The chart-data parameters a widget needs, so totals cover every row.
+
+    The frontend builds the same parameters (lib/widget-data.ts) for the owner's view.
+    """
+    config = widget.get("chart_config") if isinstance(widget.get("chart_config"), dict) else {}
+    aggregation = config.get("aggregation") or "sum"
+    if widget.get("type") == "metric" or config.get("chart_type") == "metric":
+        column = config.get("y_col") or config.get("x_col")
+        return {"y_col": column, "aggregation": aggregation} if column else {}
+    if (
+        widget.get("type") == "chart"
+        and config.get("chart_type") in GROUPED_CHART_TYPES
+        and config.get("x_col")
+        and config.get("y_col")
+    ):
+        return {
+            "x_col": config["x_col"],
+            "y_col": config["y_col"],
+            "group_by": config.get("group_by") or None,
+            "aggregation": aggregation,
+        }
+    return {}
+
+
 PUBLIC_TABLE_ROWS = 12
 PUBLIC_TABLE_COLUMNS = 8
 
@@ -144,5 +174,5 @@ def public_widget_payload(widget: dict[str, Any], data: dict[str, Any]) -> dict[
         "columns_metadata": metadata,
         "correlations": correlations,
         "source": data.get("source", "storage"),
-        "aggregated": False,
+        "aggregated": bool(data.get("aggregated")),
     }

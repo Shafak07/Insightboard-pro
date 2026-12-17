@@ -118,6 +118,8 @@ export interface DatasetChartData {
   correlations?: Record<string, Record<string, number>> | null;
   /** stored_sample = instant from ETL; storage = loaded from file */
   source: string;
+  /** True when rows are grouped and totalled on the server over every row */
+  aggregated?: boolean;
 }
 
 /** One request for chart studio — uses precomputed ETL sample when available. */
