@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
+import socket
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -31,6 +33,75 @@ BTC_DEMO_X = "time"
 BTC_DEMO_Y = "USD"
 _LEGACY_COINDESK_HOST = "api.coindesk.com"
 
+MAX_REDIRECTS = 5
+
+
+def resolve_public_address(host: str, port: int) -> str:
+    """Resolve host and return an IP to connect to.
+
+    Raises ValueError if any address it resolves to is private, loopback,
+    link-local, reserved or multicast, so user-supplied URLs cannot reach
+    internal services (for example cloud metadata at 169.254.169.254).
+    """
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise ValueError(f"Could not resolve API host ({host}).") from exc
+    if not infos:
+        raise ValueError(f"Could not resolve API host ({host}).")
+
+    for info in infos:
+        addr = ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])
+        if not addr.is_global or addr.is_multicast:
+            raise ValueError(
+                "API URL points to a private or internal network address, which is not allowed."
+            )
+    return str(infos[0][4][0]).split("%", 1)[0]
+
+
+def _safe_request(
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    body: str | None,
+) -> httpx.Response:
+    """Send a request to a public host only, checking every redirect.
+
+    The connection goes to the IP address that was checked (with the original
+    Host header and TLS hostname), so DNS cannot switch to an internal address
+    between the check and the request.
+    """
+    method = method.upper()
+    content = body if method != "GET" else None
+    base_headers = {k: v for k, v in headers.items() if k.lower() != "host"}
+
+    with httpx.Client(timeout=30.0, follow_redirects=False, trust_env=False) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            target = httpx.URL(url)
+            if target.scheme not in ("http", "https") or not target.host:
+                raise ValueError("API URL must start with http:// or https://")
+            port = target.port or (443 if target.scheme == "https" else 80)
+            ip = resolve_public_address(target.host, port)
+
+            resp = client.request(
+                method,
+                target.copy_with(host=ip),
+                headers={**base_headers, "Host": target.netloc.decode("ascii")},
+                content=content,
+                extensions={"sni_hostname": target.host} if target.scheme == "https" else {},
+            )
+            if not resp.is_redirect:
+                return resp
+
+            location = resp.headers.get("location")
+            if not location:
+                return resp
+            url = str(target.join(location))
+            if resp.status_code in (301, 302, 303) and method != "HEAD":
+                method, content = "GET", None
+
+    raise ValueError(f"Too many redirects from {url}")
+
 
 class LiveDataService:
     @staticmethod
@@ -54,15 +125,9 @@ class LiveDataService:
         body: str | None = None,
     ) -> dict[str, Any]:
         try:
-            with httpx.Client(timeout=30.0, follow_redirects=True) as client:
-                resp = client.request(
-                    method.upper(),
-                    url,
-                    headers=headers or {},
-                    content=body if method.upper() != "GET" else None,
-                )
-                resp.raise_for_status()
-                return resp.json()
+            resp = _safe_request(method, url, headers or {}, body)
+            resp.raise_for_status()
+            return resp.json()
         except httpx.ConnectError as exc:
             raise ValueError(
                 f"Could not reach API host ({url}). Check the URL and your network/DNS."
