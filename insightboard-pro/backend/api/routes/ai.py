@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import json
 import re
 import uuid
@@ -25,9 +26,11 @@ from schemas.ai import (
 )
 from schemas.common import ApiResponse
 from services.ai_service import AIInsightService
-from services.dataset_data_service import chart_rows, preview_sample_from_eda
+from services.ask_service import answer_with_query
+from services.dataset_data_service import chart_rows, load_dataframe, preview_sample_from_eda
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 async def _get_dataset_for_user(
@@ -135,6 +138,18 @@ async def ask_about_dataset(
     row = await _get_dataset_for_user(body.dataset_id, uid, db)
     eda = row.eda_profile if isinstance(row.eda_profile, dict) else {}
 
+    # Answer from a real query over every row when the file can be loaded
+    df = None
+    if row.storage_path:
+        try:
+            df = await asyncio.to_thread(load_dataframe, row.storage_path)
+        except Exception:
+            logger.exception("Could not load dataset %s for a question", body.dataset_id)
+    if df is not None:
+        result = await answer_with_query(body.question.strip(), df)
+        return ApiResponse(data=AskQuestionResponse(**result))
+
+    # Otherwise estimate from sample rows, and say so
     sample = preview_sample_from_eda(eda)
     if len(sample) < 3:
         rows, _, _ = await asyncio.to_thread(

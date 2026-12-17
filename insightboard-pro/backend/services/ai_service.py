@@ -303,16 +303,17 @@ class AIInsightService:
                 confidence = 0.5
             confidence = max(0.0, min(1.0, confidence))
 
+            answer = str(raw.get("answer") or "No answer generated.")
             return {
-                "answer": str(raw.get("answer") or "No answer generated."),
+                "answer": f"Estimate from a sample of rows (the full dataset could not be loaded): {answer}",
                 "sql_query": str(raw.get("sql_query") or "--"),
-                "confidence": confidence,
+                "confidence": min(confidence, 0.4),
                 "follow_up_questions": [str(q) for q in follow_ups[:3]],
             }
-        except Exception as exc:
+        except Exception:
             logger.exception("answer_data_question failed")
             return {
-                "answer": f"I could not answer that question: {exc}",
+                "answer": AI_UNAVAILABLE_MESSAGE,
                 "sql_query": "--",
                 "confidence": 0.0,
                 "follow_up_questions": [],
