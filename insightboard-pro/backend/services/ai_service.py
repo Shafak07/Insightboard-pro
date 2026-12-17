@@ -7,6 +7,7 @@ import logging
 import re
 from typing import Any
 
+from services.ai_context import compact_profile, compact_profile_json
 from services.openai_service import get_llm_model, get_openai_client
 
 logger = logging.getLogger(__name__)
@@ -155,7 +156,7 @@ class AIInsightService:
         if client is None:
             return _default_summary(eda_profile, AI_NOT_CONFIGURED_MESSAGE)
 
-        profile_json = json.dumps(eda_profile, default=str)[:120_000]
+        profile_json = compact_profile_json(eda_profile)
         user_prompt = SUMMARY_USER_TEMPLATE.format(eda_profile=profile_json)
 
         try:
@@ -187,7 +188,7 @@ class AIInsightService:
             summary = _default_summary(eda_profile, AI_NOT_CONFIGURED_MESSAGE)
             return summary, summary["executive_summary"]
 
-        profile_json = json.dumps(eda_profile, default=str)[:120_000]
+        profile_json = compact_profile_json(eda_profile)
         user_prompt = SUMMARY_USER_TEMPLATE.format(eda_profile=profile_json)
         buffer = ""
 
@@ -270,11 +271,11 @@ class AIInsightService:
             "dataset_id": dataset_id,
             "question": question,
             "columns_metadata": (columns_metadata or [])[:40],
-            "eda_profile": eda_profile or {},
-            "sample_rows": sample_data[:40],
+            "eda_profile": compact_profile(eda_profile),
+            "sample_rows": sample_data[:15],
         }
         user = (
-            f"{json.dumps(context, default=str)[:18_000]}\n\n"
+            f"{json.dumps(context, default=str)[:16_000]}\n\n"
             "Return JSON with keys: answer, sql_query, confidence (0-1), "
             "follow_up_questions (array of 3 strings)."
         )
