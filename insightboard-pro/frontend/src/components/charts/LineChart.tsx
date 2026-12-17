@@ -40,7 +40,7 @@ function CustomTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
+    <div className="rounded-lg border border-border bg-card/95 px-3 py-2 text-xs text-card-foreground shadow-lg backdrop-blur">
       <p className="mb-1 font-medium text-foreground">{label}</p>
       {payload.map((p) => (
         <p key={p.name} style={{ color: p.color }} className="flex justify-between gap-4">

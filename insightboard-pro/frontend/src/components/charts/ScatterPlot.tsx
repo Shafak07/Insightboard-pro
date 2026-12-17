@@ -57,7 +57,7 @@ function ScatterTooltip({
   if (!active || !payload?.[0]) return null;
   const p = payload[0].payload;
   return (
-    <div className="rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-lg border border-border bg-card/95 px-3 py-2 text-xs text-card-foreground shadow-lg">
       <p className="font-medium">{p.label}</p>
       <p>X: {formatNumber(p.x)}</p>
       <p>Y: {formatNumber(p.y)}</p>

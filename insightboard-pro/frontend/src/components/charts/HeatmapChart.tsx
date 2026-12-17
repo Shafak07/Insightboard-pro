@@ -137,7 +137,7 @@ export function HeatmapChart({
       <svg ref={svgRef} className="w-full" role="img" aria-label="Correlation heatmap" />
       {tooltip ? (
         <div
-          className="pointer-events-none absolute z-10 rounded-md border border-border bg-card px-2 py-1 text-xs shadow-md"
+          className="pointer-events-none absolute z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-card-foreground shadow-md"
           style={{ left: tooltip.x + 12, top: tooltip.y + 12 }}
         >
           {tooltip.text}
