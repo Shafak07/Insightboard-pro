@@ -34,6 +34,11 @@ export interface DashboardCanvasProps {
   className?: string;
 }
 
+const VIEW_BREAKPOINTS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
+const VIEW_COLS = { lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 };
+const EDIT_BREAKPOINTS = { lg: 0 };
+const EDIT_COLS = { lg: 12 };
+
 export function DashboardCanvas({
   widgets,
   layout,
@@ -73,14 +78,20 @@ export function DashboardCanvas({
   }
 
   const staticGrid = readOnly || previewMode;
+  // Layouts are saved in 12-column units. While editing, always use the
+  // 12-column grid so a size saved on a narrow canvas means the same thing on
+  // a wide screen. Read-only views still reflow for small screens.
+  const breakpoints = staticGrid ? VIEW_BREAKPOINTS : EDIT_BREAKPOINTS;
+  const cols = staticGrid ? VIEW_COLS : EDIT_COLS;
 
   return (
     <div className={cn("min-h-[520px] rounded-xl bg-muted/10 p-2", className)}>
       <ResponsiveGridLayout
+        key={staticGrid ? "view" : "edit"}
         className="layout"
         layouts={layouts}
-        breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
-        cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
+        breakpoints={breakpoints}
+        cols={cols}
         rowHeight={80}
         margin={[12, 12]}
         containerPadding={[8, 8]}
